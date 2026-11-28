@@ -329,6 +329,10 @@ function buildPublicRegistry(database) {
     LICENSE_REGISTRY_PRIVATE_KEY
   )
 
+  const minRecommendedVersion =
+    database._metadata?.minRecommendedVersion ||
+    process.env.MIN_RECOMMENDED_VERSION
+
   return {
     _metadata: {
       version: '1.0',
@@ -336,6 +340,7 @@ function buildPublicRegistry(database) {
       lastSave: issuedAt,
       algorithm: 'rsa-sha256',
       keyId: LICENSE_REGISTRY_KEY_ID,
+      ...(minRecommendedVersion ? { minRecommendedVersion } : {}),
       registrySignature,
       hash: crypto
         .createHash('sha256')
