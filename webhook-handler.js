@@ -838,3 +838,15 @@ module.exports.__testExports = {
   handleSweepPendingCancel,
   LICENSE_KEY_PATTERN,
 }
+module.exports = {
+  buildPublicRegistry,
+  loadPublicRegistry,
+  addLicenseToDatabase,
+  generateLicenseKey,
+  mapProductToTier,
+  handleSubscriptionActivated,
+  handleSubscriptionUpdated,
+  handleSubscriptionCanceled,
+  handleSubscriptionRevoked,
+  mutateLicenseDatabase,
+};
