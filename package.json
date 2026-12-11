@@ -246,7 +246,7 @@
     "picomatch": "^2.3.2",
     "semver": "^7.8.5",
     "standardwebhooks": "^1.0.0",
-    "tar": "^7.5.7"
+    "tar": "^8.0.2"
   },
   "size-limit": [
     {
