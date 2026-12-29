@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **No archive library:** gitleaks is unpacked with the system `tar`, and only its
+  executable is taken out. This drops the `tar` package and its open advisories.
+
 ### Fixed
 
 - **Required check gates in consumer workflows:** the `summary` job's
