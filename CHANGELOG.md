@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **No archive library:** gitleaks is unpacked with the system `tar`, and only its
+  executable is taken out. This drops the `tar` package and its open advisories.
+
 ### Fixed
 
+- **PR assurance job:** Semgrep is installed on Python 3.12. It can't start on
+  3.14, now the runner image's default, so the job failed on every PR.
 - **Required check gates in consumer workflows:** the `summary` job's
   "Enforce check results" step shipped only in qa-architect's own workflow,
   so a consumer's required `summary` check passed even when security or tests

@@ -392,7 +392,8 @@ jobs:
           PIPX_HOME: ${{ runner.temp }}/pipx
           PIPX_BIN_DIR: ${{ runner.temp }}/pipx-bin
         run: |
-          pipx install 'semgrep==1.85.0'
+          # Semgrep 1.85 can't start on Python 3.14, the runner image's default
+          pipx install --python 3.12 --fetch-missing-python 'semgrep==1.85.0'
           pipx runpip semgrep install --force-reinstall 'setuptools==80.9.0'
           "$PIPX_BIN_DIR/semgrep" --version
           echo "$PIPX_BIN_DIR" >> "$GITHUB_PATH"

@@ -214,23 +214,14 @@ async function runTest() {
       fs.writeFileSync(targetPath, Buffer.from('mock tarball'))
     }
 
-    // Mock tar.extract to produce the REAL binary content
-    const Module = require('module')
-    const originalRequire = Module.prototype.require
-    Module.prototype.require = function (id) {
-      if (id === 'tar') {
-        return {
-          extract: async function (options) {
-            console.log(`🎭 Mock tar extract to: ${options.cwd}`)
+    // Mock extractTarball to produce the REAL binary content
+    integrationScanner.extractTarball = function (_tarball, cwd) {
+      console.log(`🎭 Mock tar extract to: ${cwd}`)
 
-            // Use the REAL binary content we downloaded
-            const extractedPath = path.join(options.cwd, 'gitleaks')
-            fs.writeFileSync(extractedPath, binaryData) // Real binary data!
-            console.log('✅ Used real binary content in mock extraction')
-          },
-        }
-      }
-      return originalRequire.apply(this, arguments)
+      // Use the REAL binary content we downloaded
+      const extractedPath = path.join(cwd, 'gitleaks')
+      fs.writeFileSync(extractedPath, binaryData) // Real binary data!
+      console.log('✅ Used real binary content in mock extraction')
     }
 
     Object.defineProperty(process, 'platform', {
@@ -250,7 +241,6 @@ async function runTest() {
     } finally {
       // Restore mocks
       integrationScanner.downloadFile = originalDownloadFile
-      Module.prototype.require = originalRequire
       Object.defineProperty(process, 'platform', {
         value: originalPlatform,
         configurable: true,

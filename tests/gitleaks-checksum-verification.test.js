@@ -141,40 +141,27 @@ async function runTest() {
       fs.writeFileSync(targetPath, Buffer.from('mock tarball'))
     }
 
-    // Mock tar.extract to produce content that WILL pass checksum
-    const Module = require('module')
-    const originalRequire = Module.prototype.require
-    Module.prototype.require = function (id) {
-      if (id === 'tar') {
-        return {
-          extract: async function (options) {
-            console.log(`🎭 Mock tar extract (success path): ${options.cwd}`)
+    // Mock extractTarball to produce content that WILL pass checksum
+    successScanner.extractTarball = function (_tarball, cwd) {
+      console.log(`🎭 Mock tar extract (success path): ${cwd}`)
 
-            // Create content that will PASS checksum verification
-            const extractedPath = path.join(
-              options.cwd,
-              process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks'
-            )
-            fs.writeFileSync(extractedPath, testSuccessContent)
-            console.log('✅ Created content that matches expected checksum')
-          },
-        }
-      }
-      return originalRequire.apply(this, arguments)
+      // Create content that will PASS checksum verification
+      const extractedPath = path.join(
+        cwd,
+        process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks'
+      )
+      fs.writeFileSync(extractedPath, testSuccessContent)
+      console.log('✅ Created content that matches expected checksum')
     }
 
-    try {
-      await successScanner.downloadGitleaksBinary(downloadSuccessPath)
-      assert(
-        fs.existsSync(downloadSuccessPath),
-        'Binary should exist after successful download'
-      )
-      console.log(
-        '✅ Download integration SUCCESS path passed with matching checksum'
-      )
-    } finally {
-      Module.prototype.require = originalRequire
-    }
+    await successScanner.downloadGitleaksBinary(downloadSuccessPath)
+    assert(
+      fs.existsSync(downloadSuccessPath),
+      'Binary should exist after successful download'
+    )
+    console.log(
+      '✅ Download integration SUCCESS path passed with matching checksum'
+    )
 
     // Test 4: Download integration - FAILURE path (checksum mismatch)
     console.log(
@@ -189,26 +176,19 @@ async function runTest() {
       fs.writeFileSync(targetPath, Buffer.from('mock tarball'))
     }
 
-    Module.prototype.require = function (id) {
-      if (id === 'tar') {
-        return {
-          extract: async function (options) {
-            console.log(`🎭 Mock tar extract (failure path): ${options.cwd}`)
+    scanner.extractTarball = function (_tarball, cwd) {
+      console.log(`🎭 Mock tar extract (failure path): ${cwd}`)
 
-            // Create content that will NOT pass production checksum verification
-            const extractedPath = path.join(
-              options.cwd,
-              process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks'
-            )
-            fs.writeFileSync(
-              extractedPath,
-              Buffer.from('Wrong content for checksum failure')
-            )
-            console.log('📝 Created content that will fail production checksum')
-          },
-        }
-      }
-      return originalRequire.apply(this, arguments)
+      // Create content that will NOT pass production checksum verification
+      const extractedPath = path.join(
+        cwd,
+        process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks'
+      )
+      fs.writeFileSync(
+        extractedPath,
+        Buffer.from('Wrong content for checksum failure')
+      )
+      console.log('📝 Created content that will fail production checksum')
     }
 
     try {
@@ -228,8 +208,46 @@ async function runTest() {
     } finally {
       // Restore mocks
       scanner.downloadFile = originalDownloadFile
-      Module.prototype.require = originalRequire
+      delete scanner.extractTarball
     }
+
+    // Test 4b: a real archive unpacks only the executable; a broken one is an error
+    console.log('🧪 Test 4b: Real archive extraction')
+    const binaryName =
+      process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks'
+    const packDir = fs.mkdtempSync(path.join(tempDir, 'pack-'))
+    const unpackDir = fs.mkdtempSync(path.join(tempDir, 'unpack-'))
+    fs.writeFileSync(path.join(packDir, binaryName), 'real bytes')
+    fs.writeFileSync(path.join(packDir, 'README.md'), 'not wanted')
+    const packed = require('child_process').spawnSync(
+      'tar',
+      ['-czf', 'real.tar.gz', binaryName, 'README.md'],
+      { cwd: packDir }
+    )
+    assert.strictEqual(packed.status, 0, 'test archive should be created')
+    fs.copyFileSync(
+      path.join(packDir, 'real.tar.gz'),
+      path.join(unpackDir, 'real.tar.gz')
+    )
+    scanner.extractTarball(path.join(unpackDir, 'real.tar.gz'), unpackDir)
+    assert.strictEqual(
+      fs.readFileSync(path.join(unpackDir, binaryName), 'utf8'),
+      'real bytes'
+    )
+    assert(
+      !fs.existsSync(path.join(unpackDir, 'README.md')),
+      'only the executable is unpacked'
+    )
+    fs.writeFileSync(path.join(unpackDir, 'broken.tar.gz'), 'not an archive')
+    assert.throws(
+      () =>
+        scanner.extractTarball(
+          path.join(unpackDir, 'broken.tar.gz'),
+          unpackDir
+        ),
+      /Could not unpack broken\.tar\.gz/
+    )
+    console.log('✅ Real archive unpacked, broken archive refused')
 
     // Test 5: Verify fixture behavior (informational)
     console.log('🧪 Test 5: Test fixture analysis (informational)')
